@@ -6,8 +6,8 @@
 // quickcheck, no RNG, no clocks).
 
 use ordered_float::etna::{
-    property_hash_matches_eq, property_hash_matches_eq_notnan, property_notnan_binop_no_nan,
-    property_partial_cmp_matches_cmp, NotNanBinOp, PropertyResult,
+    property_assign_panic_safe, property_hash_matches_eq, property_hash_matches_eq_notnan,
+    property_notnan_binop_no_nan, property_partial_cmp_matches_cmp, NotNanBinOp, PropertyResult,
 };
 
 fn expect_pass(r: PropertyResult, what: &str) {
@@ -82,5 +82,34 @@ fn witness_partial_cmp_matches_cmp_case_nan_vs_nan() {
     expect_pass(
         property_partial_cmp_matches_cmp(f64::NAN, f64::NAN),
         "NaN vs NaN",
+    );
+}
+
+// Variant: notnan_assign_not_panic_safe_c55cda3_1
+//
+// Mutation rewrites the `$assign_imp` impl inside `impl_not_nan_binop!` to
+// mutate the inner field first and assert afterwards, the pre-c55cda3 pattern.
+// When the assert panics, the NotNan wrapper is left holding NaN.
+#[test]
+fn witness_assign_panic_safe_case_add_inf_minus_inf() {
+    expect_pass(
+        property_assign_panic_safe(NotNanBinOp::Add, f64::INFINITY, f64::NEG_INFINITY),
+        "+= INF + (-INF)",
+    );
+}
+
+#[test]
+fn witness_assign_panic_safe_case_mul_zero_inf() {
+    expect_pass(
+        property_assign_panic_safe(NotNanBinOp::Mul, 0.0, f64::INFINITY),
+        "*= 0 * INF",
+    );
+}
+
+#[test]
+fn witness_assign_panic_safe_case_div_zero_zero() {
+    expect_pass(
+        property_assign_panic_safe(NotNanBinOp::Div, 0.0, 0.0),
+        "/= 0 / 0",
     );
 }

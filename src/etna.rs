@@ -67,8 +67,9 @@ pub fn property_hash_matches_eq_notnan(a: f64, b: f64) -> PropertyResult {
     }
 }
 
-/// The operation to apply in `property_notnan_binop_no_nan`.
-#[derive(Copy, Clone)]
+/// The operation to apply in `property_notnan_binop_no_nan` /
+/// `property_assign_panic_safe`.
+#[derive(Copy, Clone, Debug)]
 pub enum NotNanBinOp {
     Add,
     Sub,
@@ -125,5 +126,35 @@ pub fn property_notnan_binop_no_nan(op: NotNanBinOp, a: f64, b: f64) -> Property
             }
         }
         Err(_) => PropertyResult::Pass,
+    }
+}
+
+/// Panic-safety of `NotNan` assignment operators (`+=`, `-=`, `*=`, `/=`, `%=`).
+/// When an assign op produces NaN and panics, the `NotNan` receiver must be
+/// unchanged (still holds a non-NaN value). Detects the c55cda3 bug where the
+/// assign impls mutated the inner field first and then asserted, leaving a
+/// `NotNan(NaN)` visible to any `catch_unwind` caller.
+pub fn property_assign_panic_safe(op: NotNanBinOp, a: f64, b: f64) -> PropertyResult {
+    let (Ok(na), Ok(nb)) = (NotNan::new(a), NotNan::new(b)) else {
+        return PropertyResult::Discard;
+    };
+    let cell = core::cell::RefCell::new(na);
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut g = cell.borrow_mut();
+        match op {
+            NotNanBinOp::Add => *g += nb,
+            NotNanBinOp::Sub => *g -= nb,
+            NotNanBinOp::Mul => *g *= nb,
+            NotNanBinOp::Div => *g /= nb,
+            NotNanBinOp::Rem => *g %= nb,
+        }
+    }));
+    let final_inner = cell.into_inner().into_inner();
+    if final_inner.is_nan() {
+        PropertyResult::Fail(format!(
+            "NotNan<f64> {op:?}= after ({a}, {b}) left inner NaN — not panic-safe"
+        ))
+    } else {
+        PropertyResult::Pass
     }
 }

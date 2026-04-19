@@ -9,8 +9,8 @@
 
 use crabcheck::quickcheck as crabcheck_qc;
 use ordered_float::etna::{
-    property_hash_matches_eq, property_hash_matches_eq_notnan, property_notnan_binop_no_nan,
-    property_partial_cmp_matches_cmp, NotNanBinOp, PropertyResult,
+    property_assign_panic_safe, property_hash_matches_eq, property_hash_matches_eq_notnan,
+    property_notnan_binop_no_nan, property_partial_cmp_matches_cmp, NotNanBinOp, PropertyResult,
 };
 use proptest::prelude::*;
 use proptest::test_runner::{Config as ProptestConfig, TestCaseError, TestRunner};
@@ -43,11 +43,17 @@ fn run_etna_property(property: &str) -> Result<(), String> {
             f64::NEG_INFINITY,
         )),
         "PartialCmpMatchesCmp" => to_err(property_partial_cmp_matches_cmp(f64::NAN, 0.0)),
+        "AssignPanicSafe" => to_err(property_assign_panic_safe(
+            NotNanBinOp::Add,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        )),
         "All" => {
             run_etna_property("HashMatchesEq")?;
             run_etna_property("HashMatchesEqNotNan")?;
             run_etna_property("NotNanBinopNoNan")?;
             run_etna_property("PartialCmpMatchesCmp")?;
+            run_etna_property("AssignPanicSafe")?;
             Ok(())
         }
         _ => Err(format!("Unknown property: {property}")),
@@ -105,11 +111,23 @@ fn run_proptest_property(property: &str) -> Result<(), String> {
                 }
             })
             .map_err(|e| e.to_string()),
+        "AssignPanicSafe" => {
+            let strat = (0u8..5, hash_matches_eq_strategy());
+            runner
+                .run(&strat, |(op_tag, (a, b))| {
+                    match property_assign_panic_safe(pick_op(op_tag), a, b) {
+                        PropertyResult::Pass | PropertyResult::Discard => Ok(()),
+                        PropertyResult::Fail(m) => Err(TestCaseError::fail(m)),
+                    }
+                })
+                .map_err(|e| e.to_string())
+        }
         "All" => {
             run_proptest_property("HashMatchesEq")?;
             run_proptest_property("HashMatchesEqNotNan")?;
             run_proptest_property("NotNanBinopNoNan")?;
             run_proptest_property("PartialCmpMatchesCmp")?;
+            run_proptest_property("AssignPanicSafe")?;
             Ok(())
         }
         _ => Err(format!("Unknown property for proptest: {property}")),
@@ -162,6 +180,14 @@ fn qc_partial_cmp_matches_cmp(a: u8, b: u8) -> TestResult {
     }
 }
 
+fn qc_assign_panic_safe(op_tag: u8, a: u8, b: u8) -> TestResult {
+    match property_assign_panic_safe(pick_op(op_tag), pick_float(a), pick_float(b)) {
+        PropertyResult::Pass => TestResult::passed(),
+        PropertyResult::Discard => TestResult::discard(),
+        PropertyResult::Fail(_) => TestResult::failed(),
+    }
+}
+
 fn run_quickcheck_property(property: &str) -> Result<(), String> {
     let mut qc = QuickCheck::new().tests(200).max_tests(2000);
     let result = match property {
@@ -171,11 +197,13 @@ fn run_quickcheck_property(property: &str) -> Result<(), String> {
         "PartialCmpMatchesCmp" => {
             qc.quicktest(qc_partial_cmp_matches_cmp as fn(u8, u8) -> TestResult)
         }
+        "AssignPanicSafe" => qc.quicktest(qc_assign_panic_safe as fn(u8, u8, u8) -> TestResult),
         "All" => {
             run_quickcheck_property("HashMatchesEq")?;
             run_quickcheck_property("HashMatchesEqNotNan")?;
             run_quickcheck_property("NotNanBinopNoNan")?;
             run_quickcheck_property("PartialCmpMatchesCmp")?;
+            run_quickcheck_property("AssignPanicSafe")?;
             return Ok(());
         }
         _ => return Err(format!("Unknown property for quickcheck: {property}")),
@@ -232,11 +260,23 @@ fn run_crabcheck_property(property: &str) -> Result<(), String> {
                 PropertyResult::Discard => None,
             }
         }),
+        "AssignPanicSafe" => crabcheck_qc::quickcheck(|(op, a, b): (usize, usize, usize)| {
+            match property_assign_panic_safe(
+                pick_op(op as u8),
+                pick_float(a as u8),
+                pick_float(b as u8),
+            ) {
+                PropertyResult::Pass => Some(true),
+                PropertyResult::Fail(_) => Some(false),
+                PropertyResult::Discard => None,
+            }
+        }),
         "All" => {
             run_crabcheck_property("HashMatchesEq")?;
             run_crabcheck_property("HashMatchesEqNotNan")?;
             run_crabcheck_property("NotNanBinopNoNan")?;
             run_crabcheck_property("PartialCmpMatchesCmp")?;
+            run_crabcheck_property("AssignPanicSafe")?;
             return Ok(());
         }
         _ => return Err(format!("Unknown property for crabcheck: {property}")),
@@ -280,7 +320,9 @@ fn main() {
     if args.len() < 3 {
         eprintln!("Usage: {} <tool> <property>", args[0]);
         eprintln!("Tools: etna | proptest | quickcheck | crabcheck | hegel");
-        eprintln!("Properties: HashMatchesEq | HashMatchesEqNotNan | NotNanBinopNoNan | PartialCmpMatchesCmp | All");
+        eprintln!(
+            "Properties: HashMatchesEq | HashMatchesEqNotNan | NotNanBinopNoNan | PartialCmpMatchesCmp | AssignPanicSafe | All"
+        );
         std::process::exit(2);
     }
     let (tool, property) = (args[1].as_str(), args[2].as_str());

@@ -49,3 +49,17 @@ witnesses = [
 ]
 frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
 files = ["src/lib.rs"]
+
+[[variant]]
+name = "notnan_assign_not_panic_safe_c55cda3_1"
+property = "assign_panic_safe"
+injection = "patch"
+patch = "patches/notnan_assign_not_panic_safe_c55cda3_1.patch"
+source_commit = "c55cda301c943270b7eb2b4765bedbcce56edb90"
+witnesses = [
+    "witness_assign_panic_safe_case_add_inf_minus_inf",
+    "witness_assign_panic_safe_case_mul_zero_inf",
+    "witness_assign_panic_safe_case_div_zero_zero",
+]
+frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
+files = ["src/lib.rs"]
