@@ -2179,10 +2179,7 @@ mod hash_internals {
         const CANONICAL_NAN_BITS: u32 = 0x7fc00000;
 
         fn canonical_bits(self) -> u32 {
-            // -0.0 + 0.0 == +0.0 under IEEE754 roundTiesToEven rounding mode,
-            // which Rust guarantees. Thus by adding a positive zero we
-            // canonicalize signed zero without any branches in one instruction.
-            (self + 0.0).to_bits()
+            self.to_bits()
         }
     }
 
@@ -2192,7 +2189,7 @@ mod hash_internals {
         const CANONICAL_NAN_BITS: u64 = 0x7ff8000000000000;
 
         fn canonical_bits(self) -> u64 {
-            (self + 0.0).to_bits()
+            self.to_bits()
         }
     }
 }

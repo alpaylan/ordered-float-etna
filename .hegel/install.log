@@ -1,0 +1,12 @@
+warning: virtualenv's `--clear` has no effect (uv always clears the virtual environment)
+Using Python 3.12.5
+Creating virtualenv at: .hegel/venv
+Activate with: source .hegel/venv/bin/activate
+Resolved 5 packages in 849ms
+Prepared 1 package in 98ms
+Installed 5 packages in 5ms
+ + cbor2==5.9.0
+ + click==8.3.2
+ + hegel-core==0.2.3
+ + hypothesis==6.152.1
+ + sortedcontainers==2.4.0
