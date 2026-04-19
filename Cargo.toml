@@ -24,6 +24,7 @@ num-traits = { version = "0.2.9", default-features = false }
 proptest   = { version = "1.0.0", optional = true }
 quickcheck = { path = "/Users/akeles/Programming/projects/PbtBenchmark/quickcheck", features = ["etna"] }
 crabcheck  = { path = "/Users/akeles/Programming/projects/PbtBenchmark/crabcheck" }
+hegeltest  = "0.3.7"
 rand       = { version = "0.8.3", optional = true, default-features = false }
 rkyv       = { version = "0.7.41", optional = true, default-features = false, features = ["rend"] }
 rkyv_08    = { version = "0.8", optional = true, default-features = false, package = "rkyv" }
@@ -32,7 +33,6 @@ serde      = { version = "1.0", optional = true, default-features = false }
 speedy     = { version = "0.8.3", optional = true, default-features = false }
 
 [dev-dependencies]
-hegeltest = "0.3.7"
 quickcheck_macros = { path = "/Users/akeles/Programming/projects/PbtBenchmark/quickcheck/quickcheck_macros" }
 serde_test = "1.0"
 

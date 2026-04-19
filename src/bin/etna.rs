@@ -10,6 +10,7 @@
 // shrink steps for proptest/crabcheck).
 
 use crabcheck::quickcheck as crabcheck_qc;
+use hegel::{generators as hgen, Hegel, Settings as HegelSettings};
 use ordered_float::etna::{
     property_assign_panic_safe, property_hash_matches_eq, property_hash_matches_eq_notnan,
     property_notnan_binop_no_nan, property_partial_cmp_matches_cmp, NotNanBinOp, PropertyResult,
@@ -376,10 +377,117 @@ fn run_crabcheck_property(property: &str) -> Outcome {
     (status, metrics)
 }
 
+static HG_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn hegel_settings() -> HegelSettings {
+    HegelSettings::new().test_cases(200).seed(Some(0xF100_A7))
+}
+
 fn run_hegel_property(property: &str) -> Outcome {
-    // Hegel is the deterministic witness harness; delegate to the etna path which
-    // exercises the fixed witness inputs directly.
-    run_etna_property(property)
+    if property == "All" {
+        return run_all(run_hegel_property);
+    }
+    HG_COUNTER.store(0, Ordering::Relaxed);
+    let t0 = Instant::now();
+    let settings = hegel_settings();
+    let run_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match property {
+        "HashMatchesEq" => {
+            Hegel::new(|tc: hegel::TestCase| {
+                HG_COUNTER.fetch_add(1, Ordering::Relaxed);
+                let a = tc.draw(hgen::integers::<u8>());
+                let b = tc.draw(hgen::integers::<u8>());
+                if let PropertyResult::Fail(m) =
+                    property_hash_matches_eq(pick_float(a), pick_float(b))
+                {
+                    panic!("{m}");
+                }
+            })
+            .settings(settings.clone())
+            .run();
+        }
+        "HashMatchesEqNotNan" => {
+            Hegel::new(|tc: hegel::TestCase| {
+                HG_COUNTER.fetch_add(1, Ordering::Relaxed);
+                let a = tc.draw(hgen::integers::<u8>());
+                let b = tc.draw(hgen::integers::<u8>());
+                if let PropertyResult::Fail(m) =
+                    property_hash_matches_eq_notnan(pick_float(a), pick_float(b))
+                {
+                    panic!("{m}");
+                }
+            })
+            .settings(settings.clone())
+            .run();
+        }
+        "NotNanBinopNoNan" => {
+            Hegel::new(|tc: hegel::TestCase| {
+                HG_COUNTER.fetch_add(1, Ordering::Relaxed);
+                let op = tc.draw(hgen::integers::<u8>());
+                let a = tc.draw(hgen::integers::<u8>());
+                let b = tc.draw(hgen::integers::<u8>());
+                if let PropertyResult::Fail(m) =
+                    property_notnan_binop_no_nan(pick_op(op), pick_float(a), pick_float(b))
+                {
+                    panic!("{m}");
+                }
+            })
+            .settings(settings.clone())
+            .run();
+        }
+        "PartialCmpMatchesCmp" => {
+            Hegel::new(|tc: hegel::TestCase| {
+                HG_COUNTER.fetch_add(1, Ordering::Relaxed);
+                let a = tc.draw(hgen::integers::<u8>());
+                let b = tc.draw(hgen::integers::<u8>());
+                if let PropertyResult::Fail(m) =
+                    property_partial_cmp_matches_cmp(pick_float(a), pick_float(b))
+                {
+                    panic!("{m}");
+                }
+            })
+            .settings(settings.clone())
+            .run();
+        }
+        "AssignPanicSafe" => {
+            Hegel::new(|tc: hegel::TestCase| {
+                HG_COUNTER.fetch_add(1, Ordering::Relaxed);
+                let op = tc.draw(hgen::integers::<u8>());
+                let a = tc.draw(hgen::integers::<u8>());
+                let b = tc.draw(hgen::integers::<u8>());
+                if let PropertyResult::Fail(m) =
+                    property_assign_panic_safe(pick_op(op), pick_float(a), pick_float(b))
+                {
+                    panic!("{m}");
+                }
+            })
+            .settings(settings.clone())
+            .run();
+        }
+        _ => panic!("__unknown_property:{property}"),
+    }));
+    let elapsed_us = t0.elapsed().as_micros();
+    let inputs = HG_COUNTER.load(Ordering::Relaxed);
+    let metrics = Metrics { inputs, elapsed_us };
+    let status = match run_result {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            let msg = if let Some(s) = e.downcast_ref::<String>() {
+                s.clone()
+            } else if let Some(s) = e.downcast_ref::<&str>() {
+                s.to_string()
+            } else {
+                "hegel panicked with non-string payload".to_string()
+            };
+            if let Some(rest) = msg.strip_prefix("__unknown_property:") {
+                return (
+                    Err(format!("Unknown property for hegel: {rest}")),
+                    Metrics::default(),
+                );
+            }
+            Err(format!("hegel found counterexample: {msg}"))
+        }
+    };
+    (status, metrics)
 }
 
 fn run(tool: &str, property: &str) -> Outcome {
