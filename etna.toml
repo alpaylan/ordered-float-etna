@@ -5,8 +5,20 @@
 #   - marauders list --path .              (marauders variants)
 #   - ls patches/*.patch                   (patch-based variants)
 #   - grep -rn "pub fn property_" src/     (property functions)
-#   - grep -rn "fn witness_.*_case_" src/  (witness tests)
-
+#   - grep -rn "fn witness_.*_case_" tests/ src/  (witness tests)
+#
 # Base commit for this workload is HEAD of the bootstrap ancestor of all
 # etna/<variant> branches. Recover with: `git merge-base --octopus etna/*`.
 
+[[variant]]
+name = "hash_signed_zero_3aa8aa5_1"
+property = "hash_matches_eq"
+injection = "patch"
+patch = "patches/hash_signed_zero_3aa8aa5_1.patch"
+source_commit = "3aa8aa506b3231712958093ee513b37206a474da"
+witnesses = [
+    "witness_hash_matches_eq_case_signed_zero",
+    "witness_hash_matches_eq_notnan_case_signed_zero",
+]
+frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
+files = ["src/lib.rs"]

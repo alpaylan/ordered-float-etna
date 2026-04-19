@@ -1,0 +1,27 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -2175,11 +2175,8 @@ mod hash_internals {
+
+         const CANONICAL_NAN_BITS: u32 = 0x7fc00000;
+
+-        fn canonical_bits(self) -> u32 {
+-            // -0.0 + 0.0 == +0.0 under IEEE754 roundTiesToEven rounding mode,
+-            // which Rust guarantees. Thus by adding a positive zero we
+-            // canonicalize signed zero without any branches in one instruction.
+-            (self + 0.0).to_bits()
++        fn canonical_bits(self) -> u32 {
++            self.to_bits()
+         }
+     }
+
+@@ -2188,8 +2185,8 @@ mod hash_internals {
+
+         const CANONICAL_NAN_BITS: u64 = 0x7ff8000000000000;
+
+-        fn canonical_bits(self) -> u64 {
+-            (self + 0.0).to_bits()
++        fn canonical_bits(self) -> u64 {
++            self.to_bits()
+         }
+     }
+ }

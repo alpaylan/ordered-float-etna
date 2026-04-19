@@ -35,6 +35,9 @@ pub use num_traits::{Float, Pow};
 #[cfg(feature = "rand")]
 pub use impl_rand::{UniformNotNan, UniformOrdered};
 
+#[cfg(feature = "std")]
+pub mod etna;
+
 /// A wrapper around floats providing implementations of `Eq`, `Ord`, and `Hash`.
 ///
 /// NaN is sorted as *greater* than all other values and *equal*
