@@ -5,7 +5,7 @@
 //   property: HashMatchesEq | HashMatchesEqNotNan | NotNanBinopNoNan
 //             | PartialCmpMatchesCmp | AssignPanicSafe | All
 //
-// Each run emits `PASS/FAIL: <tool> <property> inputs=<N> elapsed=<ms>ms[: ...]`
+// Each run emits `PASS/FAIL: <tool> <property> inputs=<N> elapsed=<us>us[: ...]`
 // where `inputs` is the number of property-function invocations (including
 // shrink steps for proptest/crabcheck).
 
@@ -24,14 +24,14 @@ use std::time::Instant;
 #[derive(Default, Clone, Copy)]
 struct Metrics {
     inputs: u64,
-    elapsed_ms: u128,
+    elapsed_us: u128,
 }
 
 impl Metrics {
     fn combine(self, other: Metrics) -> Metrics {
         Metrics {
             inputs: self.inputs + other.inputs,
-            elapsed_ms: self.elapsed_ms + other.elapsed_ms,
+            elapsed_us: self.elapsed_us + other.elapsed_us,
         }
     }
 }
@@ -96,8 +96,8 @@ fn run_etna_property(property: &str) -> Outcome {
         )),
         _ => return (Err(format!("Unknown property: {property}")), Metrics::default()),
     };
-    let elapsed_ms = t0.elapsed().as_millis();
-    (result, Metrics { inputs: 1, elapsed_ms })
+    let elapsed_us = t0.elapsed().as_micros();
+    (result, Metrics { inputs: 1, elapsed_us })
 }
 
 fn hash_matches_eq_strategy() -> BoxedStrategy<(f64, f64)> {
@@ -181,9 +181,9 @@ fn run_proptest_property(property: &str) -> Outcome {
             )
         }
     };
-    let elapsed_ms = t0.elapsed().as_millis();
+    let elapsed_us = t0.elapsed().as_micros();
     let inputs = counter.load(Ordering::Relaxed);
-    (result, Metrics { inputs, elapsed_ms })
+    (result, Metrics { inputs, elapsed_us })
 }
 
 // Map a u8 into one of the special-case floats we want to exercise.
@@ -269,9 +269,9 @@ fn run_quickcheck_property(property: &str) -> Outcome {
             )
         }
     };
-    let elapsed_ms = t0.elapsed().as_millis();
+    let elapsed_us = t0.elapsed().as_micros();
     let inputs = QC_COUNTER.load(Ordering::Relaxed);
-    let metrics = Metrics { inputs, elapsed_ms };
+    let metrics = Metrics { inputs, elapsed_us };
     let status = match result.status {
         ResultStatus::Finished => Ok(()),
         ResultStatus::Failed { arguments } => Err(format!(
@@ -355,9 +355,9 @@ fn run_crabcheck_property(property: &str) -> Outcome {
             )
         }
     };
-    let elapsed_ms = t0.elapsed().as_millis();
+    let elapsed_us = t0.elapsed().as_micros();
     let inputs = CC_COUNTER.load(Ordering::Relaxed);
-    let metrics = Metrics { inputs, elapsed_ms };
+    let metrics = Metrics { inputs, elapsed_us };
     let status = match result.status {
         crabcheck_qc::ResultStatus::Finished => Ok(()),
         crabcheck_qc::ResultStatus::Failed { arguments } => Err(format!(
@@ -405,7 +405,7 @@ fn main() {
     }
     let (tool, property) = (args[1].as_str(), args[2].as_str());
     let (result, metrics) = run(tool, property);
-    let tail = format!("inputs={} elapsed={}ms", metrics.inputs, metrics.elapsed_ms);
+    let tail = format!("inputs={} elapsed={}us", metrics.inputs, metrics.elapsed_us);
     match result {
         Ok(()) => println!("PASS: {tool} {property} {tail}"),
         Err(e) => {
