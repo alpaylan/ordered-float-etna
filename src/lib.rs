@@ -1598,7 +1598,8 @@ macro_rules! impl_not_nan_binop {
         impl<T: FloatCore + $assign_imp> $assign_imp for NotNan<T> {
             #[inline]
             fn $assign_method(&mut self, other: Self) {
-                *self = (*self).$method(other);
+                self.0.$assign_method(other.0);
+                assert!(!self.0.is_nan(), "Assign operation on NotNan resulted in NaN");
             }
         }
 
