@@ -7,7 +7,7 @@
 
 use ordered_float::etna::{
     property_hash_matches_eq, property_hash_matches_eq_notnan, property_notnan_binop_no_nan,
-    NotNanBinOp, PropertyResult,
+    property_partial_cmp_matches_cmp, NotNanBinOp, PropertyResult,
 };
 
 fn expect_pass(r: PropertyResult, what: &str) {
@@ -61,5 +61,26 @@ fn witness_notnan_binop_no_nan_case_div_zero_zero() {
     expect_pass(
         property_notnan_binop_no_nan(NotNanBinOp::Div, 0.0, 0.0),
         "0.0 / 0.0",
+    );
+}
+
+// Variant: partial_cmp_delegates_to_inner_184a381_1
+//
+// Mutation makes `OrderedFloat::partial_cmp` delegate to the inner float's
+// partial_cmp, which returns `None` for NaN inputs. This breaks the invariant
+// that `a.partial_cmp(&b) == Some(a.cmp(&b))` when both traits are defined.
+#[test]
+fn witness_partial_cmp_matches_cmp_case_nan_vs_zero() {
+    expect_pass(
+        property_partial_cmp_matches_cmp(f64::NAN, 0.0),
+        "NaN vs 0.0",
+    );
+}
+
+#[test]
+fn witness_partial_cmp_matches_cmp_case_nan_vs_nan() {
+    expect_pass(
+        property_partial_cmp_matches_cmp(f64::NAN, f64::NAN),
+        "NaN vs NaN",
     );
 }

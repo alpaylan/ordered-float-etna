@@ -9,6 +9,7 @@
 #![allow(missing_docs)]
 
 use crate::{NotNan, OrderedFloat};
+use core::cmp::Ordering;
 use std::collections::hash_map::DefaultHasher;
 use std::format;
 use std::hash::{Hash, Hasher};
@@ -83,6 +84,24 @@ fn apply_op(op: NotNanBinOp, a: NotNan<f64>, b: NotNan<f64>) -> NotNan<f64> {
         NotNanBinOp::Mul => a * b,
         NotNanBinOp::Div => a / b,
         NotNanBinOp::Rem => a % b,
+    }
+}
+
+/// `PartialOrd` / `Ord` consistency: whenever both traits are implemented,
+/// `a.partial_cmp(&b)` must equal `Some(a.cmp(&b))`. Detects the 184a381 bug
+/// where `OrderedFloat`'s derived `PartialOrd` delegated to `f64::partial_cmp`,
+/// returning `None` for NaN inputs while `Ord::cmp` returned a total order.
+pub fn property_partial_cmp_matches_cmp(a: f64, b: f64) -> PropertyResult {
+    let oa = OrderedFloat(a);
+    let ob = OrderedFloat(b);
+    let pc: Option<Ordering> = oa.partial_cmp(&ob);
+    let c: Ordering = oa.cmp(&ob);
+    if pc == Some(c) {
+        PropertyResult::Pass
+    } else {
+        PropertyResult::Fail(format!(
+            "OrderedFloat({a}).partial_cmp(&OrderedFloat({b})) = {pc:?} but cmp = {c:?}"
+        ))
     }
 }
 

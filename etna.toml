@@ -36,3 +36,16 @@ witnesses = [
 ]
 frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
 files = ["src/lib.rs"]
+
+[[variant]]
+name = "partial_cmp_delegates_to_inner_184a381_1"
+property = "partial_cmp_matches_cmp"
+injection = "patch"
+patch = "patches/partial_cmp_delegates_to_inner_184a381_1.patch"
+source_commit = "184a3816e2702a89b68ceca3cb58c16cfe4fd0c6"
+witnesses = [
+    "witness_partial_cmp_matches_cmp_case_nan_vs_zero",
+    "witness_partial_cmp_matches_cmp_case_nan_vs_nan",
+]
+frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
+files = ["src/lib.rs"]
