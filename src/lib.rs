@@ -260,7 +260,7 @@ impl<'a, T: FloatCore> From<&'a mut T> for &'a mut OrderedFloat<T> {
 impl<T: FloatCore> PartialOrd for OrderedFloat<T> {
     #[inline]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
+        self.0.partial_cmp(&other.0)
     }
 
     #[inline]
