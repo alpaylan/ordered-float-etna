@@ -22,3 +22,17 @@ witnesses = [
 ]
 frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
 files = ["src/lib.rs"]
+
+[[variant]]
+name = "notnan_binop_skip_nan_check_8d56a3c_1"
+property = "notnan_binop_no_nan"
+injection = "patch"
+patch = "patches/notnan_binop_skip_nan_check_8d56a3c_1.patch"
+source_commit = "8d56a3c35bde346cdc91c2736ab0e36ffde85b7f"
+witnesses = [
+    "witness_notnan_binop_no_nan_case_add_inf_minus_inf",
+    "witness_notnan_binop_no_nan_case_mul_zero_inf",
+    "witness_notnan_binop_no_nan_case_div_zero_zero",
+]
+frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
+files = ["src/lib.rs"]

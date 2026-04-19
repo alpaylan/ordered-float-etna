@@ -1,0 +1,12 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1536,8 +1536,7 @@ macro_rules! impl_not_nan_binop {
+
+             #[inline]
+             fn $method(self, other: Self) -> Self {
+-                NotNan::new(self.0.$method(other.0))
+-                    .expect("Operation on two NotNan resulted in NaN")
++                NotNan(self.0.$method(other.0))
+             }
+         }
+

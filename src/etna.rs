@@ -65,3 +65,46 @@ pub fn property_hash_matches_eq_notnan(a: f64, b: f64) -> PropertyResult {
         ))
     }
 }
+
+/// The operation to apply in `property_notnan_binop_no_nan`.
+#[derive(Copy, Clone)]
+pub enum NotNanBinOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+}
+
+fn apply_op(op: NotNanBinOp, a: NotNan<f64>, b: NotNan<f64>) -> NotNan<f64> {
+    match op {
+        NotNanBinOp::Add => a + b,
+        NotNanBinOp::Sub => a - b,
+        NotNanBinOp::Mul => a * b,
+        NotNanBinOp::Div => a / b,
+        NotNanBinOp::Rem => a % b,
+    }
+}
+
+/// `NotNan` arithmetic must never yield a `NotNan` whose inner value is NaN.
+/// Either the operation panics (the fix in 8d56a3c and the shared binop macro)
+/// or the result is finite/well-defined. Catches `NotNan(NaN)` leakage when
+/// e.g. `INF + (-INF)` silently constructs an invalid wrapper.
+pub fn property_notnan_binop_no_nan(op: NotNanBinOp, a: f64, b: f64) -> PropertyResult {
+    let (Ok(na), Ok(nb)) = (NotNan::new(a), NotNan::new(b)) else {
+        return PropertyResult::Discard;
+    };
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| apply_op(op, na, nb))) {
+        Ok(result) => {
+            let inner = result.into_inner();
+            if inner.is_nan() {
+                PropertyResult::Fail(format!(
+                    "NotNan arithmetic produced NotNan(NaN) from ({a}, {b}) without panicking"
+                ))
+            } else {
+                PropertyResult::Pass
+            }
+        }
+        Err(_) => PropertyResult::Pass,
+    }
+}
