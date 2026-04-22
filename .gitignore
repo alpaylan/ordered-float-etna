@@ -15,3 +15,8 @@
 /target/
 /examples/*
 !/examples/*.rs
+/.hegel/
+/.marauders/
+/.migration-cache/
+/etna.log
+/progress.jsonl
