@@ -22,11 +22,6 @@
           "args": [
             "${strategy}",
             "${property}"
-          ],
-          "params": [
-            "workload_path",
-            "property",
-            "strategy"
           ]
         }
       }
