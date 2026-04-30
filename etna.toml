@@ -1,5 +1,6 @@
 name = "ordered-float"
 language = "rust"
+strategies = ["proptest", "quickcheck", "crabcheck", "hegel"]
 crate = "ordered-float"
 base_commit = "8f39636a8bf205b9452847ddde3f3fa7ea7e4bf5"
 
