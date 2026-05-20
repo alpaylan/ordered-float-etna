@@ -501,6 +501,46 @@ fn run(tool: &str, property: &str) -> Outcome {
     }
 }
 
+fn json_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn emit_json(
+    tool: &str,
+    property: &str,
+    status: &str,
+    metrics: Metrics,
+    counterexample: Option<&str>,
+    error: Option<&str>,
+) {
+    let cex = counterexample.map_or("null".to_string(), json_str);
+    let err = error.map_or("null".to_string(), json_str);
+    println!(
+        "{{\"status\":{},\"tests\":{},\"discards\":0,\"time\":{},\"counterexample\":{},\"error\":{},\"tool\":{},\"property\":{}}}",
+        json_str(status),
+        metrics.inputs,
+        json_str(&format!("{}us", metrics.elapsed_us)),
+        cex,
+        err,
+        json_str(tool),
+        json_str(property),
+    );
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
@@ -512,13 +552,38 @@ fn main() {
         std::process::exit(2);
     }
     let (tool, property) = (args[1].as_str(), args[2].as_str());
-    let (result, metrics) = run(tool, property);
-    let tail = format!("inputs={} elapsed={}us", metrics.inputs, metrics.elapsed_us);
-    match result {
-        Ok(()) => println!("PASS: {tool} {property} {tail}"),
-        Err(e) => {
-            eprintln!("FAIL: {tool} {property} {tail}: {e}");
-            std::process::exit(1);
+
+    // Silence library-under-test panic noise (frameworks catch panics internally
+    // but the default hook still prints "thread 'main' panicked at ..." to stderr).
+    let previous_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(tool, property)));
+    std::panic::set_hook(previous_hook);
+
+    let (result, metrics) = match caught {
+        Ok(outcome) => outcome,
+        Err(payload) => {
+            let msg = if let Some(s) = payload.downcast_ref::<String>() {
+                s.clone()
+            } else if let Some(s) = payload.downcast_ref::<&str>() {
+                s.to_string()
+            } else {
+                "panic with non-string payload".to_string()
+            };
+            emit_json(
+                tool,
+                property,
+                "aborted",
+                Metrics::default(),
+                None,
+                Some(&format!("adapter panic: {msg}")),
+            );
+            return;
         }
+    };
+
+    match result {
+        Ok(()) => emit_json(tool, property, "passed", metrics, None, None),
+        Err(msg) => emit_json(tool, property, "failed", metrics, Some(&msg), None),
     }
 }

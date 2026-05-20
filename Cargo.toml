@@ -52,3 +52,7 @@ rkyv_08_16 = ["dep:rkyv_08", "rkyv_08?/pointer_width_16"]
 rkyv_08_32 = ["dep:rkyv_08", "rkyv_08?/pointer_width_32"]
 rkyv_08_64 = ["dep:rkyv_08", "rkyv_08?/pointer_width_64"]
 rkyv_08_ck = ["dep:rkyv_08", "rkyv_08?/bytecheck"]
+
+[[bin]]
+name = "etna-faultloc"
+path = "src/bin/etna-faultloc.rs"
